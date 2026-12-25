@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import yaml
 from datetime import datetime
 import sys
@@ -69,14 +68,14 @@ def build_statistics_row(type:str, startDate:datetime, endDate:datetime ,sum_val
 with open('./mapping_config.yaml') as f:
     config = yaml.safe_load(f)
 
-def construct_output(id:str)-> List[Dict]:
+def construct_output(id: str, reject_date: str, xml_path: str) -> Dict[str, List[Dict]]:
     user_id = id
-    path = "/Users/runosiakpebru/Downloads/sample-data-health.xml" # /Users/runosiakpebru/Downloads/apple_health_export/export.xml"
+    path = xml_path
     context = ET.iterparse(source=path, events=('end',))
     context = iter(context)
     event, root = next(context)
-    reject_before= datetime.strptime('2007-06-29',"%Y-%m-%d").date()
-    output=list()
+    reject_before= datetime.strptime(reject_date,"%Y-%m-%d").date()
+    point_metrics_output=list()
     sleep_output = list()
     workout_output = list()
     for event, elem in context:
@@ -92,11 +91,10 @@ def construct_output(id:str)-> List[Dict]:
                 duration_seconds= float((endDate-startDate).total_seconds()) if config['point_metrics'][rtype]['has_duration'] else None
                 reject_date = startDate.date() < reject_before
                 if reject_date:
-                    sys.stdout.write("skipping entered data as date is invalid")
                     continue
                 else:
                     data_to_insert= build_point_metric_row(user_id,rtype,unit,converted_value,startDate,duration_seconds,sourceName,config)
-                    output.append(data_to_insert)
+                    point_metrics_output.append(data_to_insert)
             elif rtype == config['sleep_analysis']['source_type']:
                 sleep_label=elem.attrib.get('value')
                 if sleep_label in config['sleep_analysis']['drop_values']:
@@ -108,7 +106,6 @@ def construct_output(id:str)-> List[Dict]:
                     sourceName= elem.attrib.get('sourceName','').replace('\xa0', ' ')
                     reject_date = startDate.date() < reject_before
                     if reject_date:
-                        sys.stdout.write("skipping entered data as date is invalid")
                         continue
                     else:
                         data_to_insert=build_sleep_analysis_row(user_id,stage,startDate,endDate,sourceName)
@@ -123,7 +120,6 @@ def construct_output(id:str)-> List[Dict]:
             endDate=datetime.strptime(elem.attrib.get('endDate'),"%Y-%m-%d %H:%M:%S %z")
             reject_date = startDate.date() < reject_before
             if reject_date:
-                sys.stdout.write("skipping entered data as date is invalid")
                 continue
                 
             work_out_stats=[]
@@ -146,7 +142,7 @@ def construct_output(id:str)-> List[Dict]:
             elem.clear()
     root.clear()
     return  {
-    "point_metrics": output,
+    "point_metrics": point_metrics_output,
     "sleep_sessions": sleep_output,  
     "workouts": workout_output
 }

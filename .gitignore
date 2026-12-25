@@ -51,3 +51,5 @@ logs/
 *.pem
 *.crt
 *.key
+*.pyc
+*.pyc
