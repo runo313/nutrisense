@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 import yaml
 from datetime import datetime
 import sys
